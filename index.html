@@ -1687,9 +1687,12 @@ function startMatch() {
 
     document.getElementById('graveyard-count').textContent = graveyard.length;
     const gyCardEl = 
+
+// 墓地の枚数表示
 document.getElementById('graveyard-count').textContent =
   graveyard.length;
 
+// 墓地の一番上のカードを表示
 const gyCardEl = document.getElementById('graveyard-card');
 
 if (graveyard.length > 0) {
@@ -1705,7 +1708,10 @@ if (graveyard.length > 0) {
 } else {
 
   gyCardEl.className = 'card empty-slot';
-  gyCardEl.innerHTML = '空';
+  gyCardEl.replaceChildren(
+    document.createTextNode('空')
+  );
+
 }
 
     fieldGrid.innerHTML = '';
