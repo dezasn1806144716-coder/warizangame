@@ -1239,7 +1239,31 @@
     font-size: 1.8vw;
   }
 }
+#pass-turn-btn {
+  font-size: 2.1vw;
+  padding: 1.5vw 0.5vw;
+  width: 100%;
+}
+#pass-turn-btn {
+  background: linear-gradient(180deg, #3498db 0%, #2471a3 100%);
+  color: #fff;
+  border: 1px solid #fff;
+  border-radius: 5px;
+  font-size: 0.85vw;
+  padding: 0.4vw 0.8vw;
+  cursor: pointer;
+}
 
+#pass-turn-btn:disabled {
+  background: #555;
+  color: #888;
+  cursor: not-allowed;
+}
+#pass-turn-btn {
+  font-size: 2.1vw;
+  padding: 1.5vw 0.5vw;
+  width: 100%;
+}
 </style>
 </head>
 <body>
@@ -1616,10 +1640,6 @@ function startMatch() {
     stopRemainingActors.clear();
     stopTimeLeft = 60;
 
-    if (deck.length < 48) {
-        deck = buildDeck();
-    }
-
     if (matchCount > 1) {
       for (const p of players) {
         const allCards = [...p.hand, ...p.dividend, ...p.divisor];
@@ -1635,6 +1655,21 @@ function startMatch() {
         shuffle(fieldPiles[v]);
       }
     }
+
+// 3試合分の山札を使い切ったら、墓地から144枚を回収する
+if (deck.length < 48) {
+
+    deck = shuffle([...graveyard]);
+
+    graveyard = [];
+
+    // 山札枚数の整合性確認
+    if (deck.length !== 144) {
+        console.error(
+            `山札の枚数が不正です。現在: ${deck.length}枚`
+        );
+    }
+}
 
     for (const p of players) {
       p.hand = [];
@@ -1685,8 +1720,6 @@ function startMatch() {
     document.getElementById('match-info').textContent = `第${matchCount}試合 | 山札残り: ${deck.length}枚`;
     document.getElementById('scores-bar').textContent = players.map(p => `${p.name}: ${p.totalScore.toFixed(1).replace(/\.0$/, '')}点`).join(' | ');
 
-    document.getElementById('graveyard-count').textContent = graveyard.length;
-    const gyCardEl = 
 
 // 墓地の枚数表示
 document.getElementById('graveyard-count').textContent =
@@ -1696,22 +1729,17 @@ document.getElementById('graveyard-count').textContent =
 const gyCardEl = document.getElementById('graveyard-card');
 
 if (graveyard.length > 0) {
-
   const topCard = graveyard[graveyard.length - 1];
-
   const newCardEl = createCardElement(topCard);
 
   newCardEl.id = 'graveyard-card';
-
   gyCardEl.replaceWith(newCardEl);
-
 } else {
-
   gyCardEl.className = 'card empty-slot';
+  delete gyCardEl.dataset.cardId;
   gyCardEl.replaceChildren(
     document.createTextNode('空')
   );
-
 }
 
     fieldGrid.innerHTML = '';
@@ -2299,19 +2327,15 @@ function validateDivision(p) {
   // 同じ数字のカードの上限チェック
   for (let v = 0; v <= 13; v++) {
     const currentCount = currentCounts[v] || 0;
-    const initialLimit = p.maxAllowedPerNum[v] || 4;
 
-    const limit =
-      initialLimit > 4 && currentCount > 4
-        ? initialLimit
-        : 4;
+const limit = currentCount >= 5 ? currentCount : 4;
 
-    if ((afterCounts[v] || 0) > limit) {
-      return {
-        valid: false,
-        reason: `同じ数字(${getCardLabel(v)})が上限超過`
-      };
-    }
+if ((afterCounts[v] || 0) > limit) {
+  return {
+    valid: false,
+    reason: `同じ数字(${getCardLabel(v)})が上限超過`
+  };
+}
   }
 
   return {
