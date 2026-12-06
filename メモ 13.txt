@@ -1,0 +1,2795 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>割り算ゲーム - Division Card Game</title>
+<style>
+  :root {
+    --bg-color: #143624;
+    --bg-radial: radial-gradient(circle at center, #1e5236 0%, #0d2619 100%);
+    --card-w: 62px;
+    --card-h: 88px;
+    --zone-bg: rgba(0, 0, 0, 0.35);
+    --accent: #f1c40f;
+    --accent-hover: #f39c12;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body, html {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    background: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    overflow: hidden;
+  }
+
+  /* 16:9 アスペクト比コンテナ */
+  #game-wrapper {
+  width: min(100vw, 177.78vh);
+  height: min(56.25vw, 100vh);
+  aspect-ratio: 16 / 9;
+  background: var(--bg-radial);
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 0 40px rgba(0,0,0,0.9);
+  color: #fff;
+  flex-shrink: 0;
+}
+
+  /* 共通ボタン */
+  .btn {
+    background: linear-gradient(180deg, #f1c40f 0%, #d4ac0d 100%);
+    color: #1a1a1a;
+    border: 2px solid #fff;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    transition: transform 0.1s, filter 0.1s;
+  }
+  .btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    filter: brightness(1.1);
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    background: #555;
+    color: #888;
+    border-color: #777;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  /* タイトル画面 */
+  #title-screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: radial-gradient(circle at center, rgba(30, 82, 54, 0.9), rgba(10, 25, 17, 0.98));
+    z-index: 100;
+  }
+  #title-screen h1 {
+    font-size: 4.5vw;
+    margin: 0 0 1vw 0;
+    text-shadow: 0 5px 15px rgba(0,0,0,0.7);
+    letter-spacing: 0.1em;
+    color: #f1c40f;
+  }
+  #title-screen p {
+    font-size: 1.3vw;
+    margin-bottom: 3vw;
+    color: #ddd;
+  }
+  .title-buttons {
+    display: flex;
+    gap: 2vw;
+  }
+  .title-buttons .btn {
+    font-size: 1.8vw;
+    padding: 1vw 3.5vw;
+  }
+
+  /* ルールモーダル */
+  #rules-modal {
+    display: none;
+    position: absolute;
+    inset: 4%;
+    background: rgba(15, 25, 20, 0.96);
+    border: 2px solid #f1c40f;
+    border-radius: 12px;
+    z-index: 200;
+    padding: 2vw;
+    flex-direction: column;
+  }
+  #rules-content {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 1vw;
+    font-size: 1.05vw;
+    line-height: 1.6;
+  }
+  #rules-content h2 { color: #f1c40f; border-bottom: 1px solid #f1c40f; padding-bottom: 0.3vw; margin-top: 1.2vw; }
+  #rules-content h3 { color: #5dade2; margin-bottom: 0.3vw; }
+  #rules-close-btn {
+    align-self: center;
+    margin-top: 1vw;
+    padding: 0.6vw 2.5vw;
+    font-size: 1.2vw;
+  }
+
+  /* ゲーム画面レイアウト */
+  #game-screen {
+    display: none;
+    width: 100%;
+    height: 100%;
+    position: relative;
+  }
+
+  /* 上部情報バー */
+  #top-bar {
+    position: absolute;
+    top: 1%;
+    left: 1.5%;
+    right: 1.5%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 1.05vw;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .info-badge {
+    background: rgba(0,0,0,0.5);
+    padding: 0.4vw 1vw;
+    border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+
+  /* カードデザイン */
+  .card {
+    width: var(--card-w);
+    height: var(--card-h);
+    background: #fff;
+    border-radius: 6px;
+    border: 1px solid #999;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 4px;
+    font-weight: bold;
+    position: relative;
+    flex-shrink: 0;
+    transition: transform 0.15s;
+  }
+  .card.red { color: #d91e18; }
+  .card.black { color: #1a1a1a; }
+  .card-top {
+    font-size: 0.95vw;
+    line-height: 1;
+    text-align: left;
+  }
+  .card-center {
+    font-size: 1.5vw;
+    text-align: center;
+    line-height: 1;
+  }
+  .card-bottom {
+    font-size: 0.95vw;
+    line-height: 1;
+    text-align: right;
+    transform: rotate(180deg);
+  }
+  .card.back {
+    background: repeating-linear-gradient(
+      45deg,
+      #1f4e78,
+      #1f4e78 5px,
+      #2b6cb0 5px,
+      #2b6cb0 10px
+    );
+    border: 2px solid #fff;
+  }
+  .card.empty-slot {
+    background: rgba(255,255,255,0.08);
+    border: 2px dashed rgba(255,255,255,0.3);
+    box-shadow: none;
+    color: rgba(255,255,255,0.4);
+    justify-content: center;
+    align-items: center;
+  }
+
+  /* AIプレイヤー配置 */
+  .ai-area {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 5;
+  }
+  .ai-info {
+    background: rgba(0,0,0,0.65);
+    padding: 0.3vw 0.8vw;
+    border-radius: 6px;
+    font-size: 0.95vw;
+    margin-bottom: 0.3vw;
+    display: flex;
+    gap: 0.6vw;
+    align-items: center;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .ai-speed-badge {
+    background: #e74c3c;
+    color: #fff;
+    padding: 0.1vw 0.4vw;
+    border-radius: 4px;
+    font-size: 0.8vw;
+    display: none;
+  }
+  .ai-hand {
+    display: flex;
+    justify-content: center;
+  }
+  .ai-hand .card.back {
+    width: 2.2vw;
+    height: 3.2vw;
+    margin-left: -1.1vw;
+  }
+  .ai-hand .card.back:first-child { margin-left: 0; }
+
+  /* AI 1 (左端) */
+  #ai-1 { left: 1.5%; top: 38%; }
+  /* AI 2 (上端) */
+  #ai-2 { top: 5.5%; left: 50%; transform: translateX(-50%); }
+  /* AI 3 (右端) */
+  #ai-3 { right: 1.5%; top: 38%; }
+
+  /* ストップ吹き出し */
+  .stop-bubble {
+    position: absolute;
+    background: #e74c3c;
+    color: #fff;
+    font-weight: bold;
+    font-size: 1.3vw;
+    padding: 0.4vw 1vw;
+    border-radius: 20px;
+    border: 2px solid #fff;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    z-index: 30;
+    display: none;
+    animation: popIn 0.3s ease-out;
+  }
+  @keyframes popIn {
+    0% { transform: scale(0.5); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* 中央エリア：墓地・場札・実行ステージ */
+  #center-area {
+    position: absolute;
+    top: 19%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 68%;
+    height: 36%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2vw;
+  }
+
+  /* 墓地 */
+  #graveyard-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: rgba(0,0,0,0.3);
+    padding: 0.8vw;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.15);
+  }
+  #graveyard-box span {
+    font-size: 0.95vw;
+    margin-bottom: 0.4vw;
+    color: #ccc;
+  }
+  #graveyard-card {
+    width: 3.6vw;
+    height: 5.1vw;
+  }
+
+  /* 場札グリッド (上段: 5,6,7,8,9 / 下段: Joker,A,2,3,4) */
+  #field-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 0.7vw 1vw;
+    background: rgba(0,0,0,0.25);
+    padding: 0.9vw 1.2vw;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .field-pile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .field-pile .card {
+    width: 3.6vw;
+    height: 5.1vw;
+    padding: 2px;
+  }
+  .field-pile .card-top, .field-pile .card-bottom { font-size: 0.75vw; }
+  .field-pile .card-center { font-size: 1.2vw; }
+  .pile-count {
+    position: absolute;
+    bottom: -0.4vw;
+    right: -0.4vw;
+    background: #111;
+    color: #f1c40f;
+    border: 1px solid #f1c40f;
+    border-radius: 50%;
+    width: 1.5vw;
+    height: 1.5vw;
+    font-size: 0.8vw;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+    z-index: 2;
+  }
+
+  /* 割り算実行ビジュアルオーバーレイ (中央ステージ) */
+  #action-stage {
+    position: absolute;
+    top: 36%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(10, 20, 15, 0.9);
+    border: 2px solid #f1c40f;
+    border-radius: 12px;
+    padding: 1vw 2vw;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    z-index: 40;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    min-width: 36vw;
+  }
+  #action-actor {
+    font-size: 1.1vw;
+    color: #f1c40f;
+    font-weight: bold;
+    margin-bottom: 0.6vw;
+  }
+  #action-cards-row {
+    display: flex;
+    align-items: center;
+    gap: 1vw;
+    min-height: 5.5vw;
+  }
+  .stage-group {
+    display: flex;
+    gap: 0.3vw;
+  }
+  .stage-group .card {
+    width: 3.8vw;
+    height: 5.4vw;
+    animation: cardSlideIn 0.2s ease-out;
+  }
+  @keyframes cardSlideIn {
+    from { transform: translateY(15px) scale(0.8); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+  }
+  .stage-symbol {
+    font-size: 2vw;
+    font-weight: bold;
+    color: #fff;
+  }
+  #action-status {
+    margin-top: 0.6vw;
+    font-size: 1.1vw;
+    font-weight: bold;
+    height: 1.5vw;
+  }
+
+  /* プレイヤー操作エリア (割られる数・完了ボタン・割る数) */
+  #player-zones {
+    position: absolute;
+    bottom: 24%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 76%;
+    height: 16%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 15;
+  }
+  .drop-zone-wrapper {
+    width: 40%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .zone-label {
+    font-size: 0.95vw;
+    margin-bottom: 0.2vw;
+    color: #f1c40f;
+    font-weight: bold;
+  }
+  .drop-zone {
+    width: 100%;
+    height: 100%;
+    background: var(--zone-bg);
+    border: 2px dashed rgba(255,255,255,0.45);
+    border-radius: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.4vw;
+    padding: 0.3vw;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .drop-zone.drag-over {
+    background: rgba(241, 196, 15, 0.25);
+    border-color: #f1c40f;
+  }
+  .drop-zone .card {
+    width: 3.6vw;
+    height: 5.1vw;
+    cursor: grab;
+  }
+  .drop-zone .card-top, .drop-zone .card-bottom { font-size: 0.75vw; }
+  .drop-zone .card-center { font-size: 1.2vw; }
+
+  #center-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5vw;
+  }
+  #complete-btn {
+    padding: 0.7vw 2vw;
+    font-size: 1.25vw;
+  }
+  #clear-zones-btn {
+    background: rgba(255,255,255,0.15);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.4);
+    border-radius: 5px;
+    font-size: 0.85vw;
+    padding: 0.2vw 0.7vw;
+    cursor: pointer;
+  }
+  #clear-zones-btn:hover { background: rgba(255,255,255,0.25); }
+
+  /* プレイヤー手札エリア (画面下部) */
+  #player-hand-area {
+    position: absolute;
+    bottom: 2%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 85%;
+    height: 19%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    z-index: 20;
+  }
+  #player-hand {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    height: 100%;
+    padding-bottom: 0.5vw;
+  }
+  #player-hand .card {
+    width: 4.8vw;
+    height: 6.8vw;
+    margin-left: -2.4vw; /* 半分ほど重なる表示 */
+    cursor: grab;
+    box-shadow: -2px 2px 6px rgba(0,0,0,0.5);
+  }
+  #player-hand .card:first-child { margin-left: 0; }
+  #player-hand .card:hover {
+    transform: translateY(-1.2vw);
+    z-index: 10;
+  }
+
+  /* 画面下部ステータス＆ストップボタン */
+  #bottom-left-info {
+    position: absolute;
+    bottom: 2%;
+    left: 1.5%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4vw;
+    font-size: 0.95vw;
+    z-index: 25;
+  }
+  #last-quotient {
+    color: #a3e4d7;
+    font-size: 0.9vw;
+    background: rgba(0,0,0,0.5);
+    padding: 0.3vw 0.7vw;
+    border-radius: 6px;
+  }
+  #stop-btn {
+    background: linear-gradient(180deg, #e74c3c 0%, #c0392b 100%);
+    color: #fff;
+    padding: 0.6vw 1.5vw;
+    font-size: 1.15vw;
+  }
+
+  /* 画面右下：ストップ後残り時間 & キュー状態 */
+  #bottom-right-info {
+    position: absolute;
+    bottom: 2%;
+    right: 1.5%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.4vw;
+    z-index: 25;
+  }
+  #stop-timer-display {
+    display: none;
+    background: rgba(192, 57, 43, 0.9);
+    border: 2px solid #fff;
+    padding: 0.5vw 1vw;
+    border-radius: 8px;
+    font-size: 1.5vw;
+    font-weight: bold;
+  }
+  #queue-status {
+    font-size: 0.9vw;
+    background: rgba(0,0,0,0.5);
+    padding: 0.3vw 0.7vw;
+    border-radius: 6px;
+    color: #f9e79f;
+  }
+
+  /* ドラッグ中のゴーストカード */
+  #drag-ghost {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.9;
+    transform: scale(1.08);
+    display: none;
+  }
+
+  /* 「終了」バナー */
+  #finish-banner {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    justify-content: center;
+    align-items: center;
+    z-index: 80;
+  }
+  #finish-banner span {
+    font-size: 7vw;
+    font-weight: bold;
+    color: #f1c40f;
+    text-shadow: 0 0 25px rgba(241,196,15,0.8), 0 5px 15px #000;
+    animation: popIn 0.4s ease-out;
+  }
+
+  /* リザルト画面 */
+  #result-modal {
+    display: none;
+    position: absolute;
+    inset: 5%;
+    background: rgba(15, 25, 20, 0.97);
+    border: 2px solid #f1c40f;
+    border-radius: 14px;
+    z-index: 90;
+    padding: 2vw;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #result-title {
+    font-size: 2.2vw;
+    color: #f1c40f;
+    margin: 0;
+  }
+  #winner-announcement {
+    font-size: 2.4vw;
+    color: #2ecc71;
+    font-weight: bold;
+    text-shadow: 0 2px 10px rgba(46, 204, 113, 0.5);
+    margin: 0.5vw 0;
+  }
+  #result-table {
+    width: 95%;
+    border-collapse: collapse;
+    font-size: 1.05vw;
+    text-align: center;
+  }
+  #result-table th, #result-table td {
+    border: 1px solid rgba(255,255,255,0.25);
+    padding: 0.6vw 0.4vw;
+  }
+  #result-table th {
+    background: rgba(241, 196, 15, 0.2);
+    color: #f1c40f;
+  }
+  .hand-mini {
+    font-size: 0.9vw;
+    color: #ddd;
+  }
+  #result-actions {
+    display: flex;
+    gap: 2vw;
+  }
+  #result-actions .btn {
+    font-size: 1.4vw;
+    padding: 0.8vw 2.5vw;
+  }
+@media (max-width: 600px) {
+  #title-screen h1 {
+    font-size: 5vw;
+  }
+
+  #title-screen p {
+    font-size: 2vw;
+  }
+
+  #rules-content {
+    font-size: 1.8vw;
+  }
+
+  .ai-info {
+    font-size: 1.5vw;
+  }
+
+  #complete-btn {
+    font-size: 1.8vw;
+  }
+}
+/* スマートフォン対応 */
+@media (max-width: 600px) {
+
+  body, html {
+    width: 100%;
+    height: 100%;
+  }
+
+  #game-wrapper {
+    width: 100vw;
+    height: 56.25vw;
+    max-height: 100vh;
+    aspect-ratio: 16 / 9;
+  }
+
+  #title-screen h1 {
+    font-size: 5vw;
+  }
+
+  #title-screen p {
+    font-size: 2vw;
+    text-align: center;
+    padding: 0 3vw;
+  }
+
+  .title-buttons .btn {
+    font-size: 2.5vw;
+    padding: 1.5vw 4vw;
+  }
+
+  #rules-content {
+    font-size: 1.8vw;
+  }
+
+  #rules-close-btn {
+    font-size: 2vw;
+  }
+
+  .ai-info {
+    font-size: 1.5vw;
+  }
+
+  #complete-btn {
+    font-size: 1.8vw;
+  }
+
+  #clear-zones-btn {
+    font-size: 1.5vw;
+  }
+}
+
+/* =========================================
+   スマートフォン縦画面対応
+   ========================================= */
+
+@media screen and (max-width: 600px) and (orientation: portrait) {
+
+  body, html {
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    align-items: stretch;
+  }
+
+  #game-wrapper {
+    width: 100vw;
+    height: 100%;
+    height: 100dvh;
+    max-height: none;
+    aspect-ratio: auto;
+    box-shadow: none;
+  }
+
+  /* タイトル画面 */
+
+  #title-screen h1 {
+    font-size: 9vw;
+    margin-bottom: 4vw;
+  }
+
+  #title-screen p {
+    font-size: 3.5vw;
+    line-height: 1.7;
+    padding: 0 5vw;
+    margin-bottom: 8vw;
+  }
+
+  .title-buttons {
+    gap: 4vw;
+  }
+
+  .title-buttons .btn {
+    font-size: 4vw;
+    padding: 3vw 7vw;
+  }
+
+  /* ルール画面 */
+
+  #rules-modal {
+    inset: 2%;
+    padding: 4vw;
+    border-radius: 10px;
+  }
+
+  #rules-content {
+    font-size: 3.2vw;
+    line-height: 1.7;
+    padding-right: 2vw;
+  }
+
+  #rules-content h2 {
+    font-size: 5vw;
+    margin-top: 2vw;
+  }
+
+  #rules-content h3 {
+    font-size: 3.8vw;
+    margin-top: 4vw;
+  }
+
+  #rules-close-btn {
+    font-size: 3.5vw;
+    padding: 2vw 8vw;
+    margin-top: 3vw;
+  }
+
+  /* 上部情報バー */
+
+  #top-bar {
+    top: 1%;
+    left: 1%;
+    right: 1%;
+    font-size: 2.5vw;
+    gap: 1vw;
+  }
+
+  .info-badge {
+    padding: 1.2vw 2vw;
+    border-radius: 10px;
+  }
+
+  #scores-bar {
+    max-width: 67%;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  /* AI配置 */
+
+  .ai-area {
+    z-index: 5;
+  }
+
+  .ai-info {
+    font-size: 2.7vw;
+    padding: 1vw 2vw;
+    gap: 1.5vw;
+    margin-bottom: 1vw;
+  }
+
+  .ai-hand .card.back {
+    width: 5vw;
+    height: 7vw;
+    margin-left: -2.5vw;
+  }
+
+  #ai-1 {
+    left: 1%;
+    top: 18%;
+  }
+
+  #ai-2 {
+    top: 7%;
+    left: 50%;
+  }
+
+  #ai-3 {
+    right: 1%;
+    top: 18%;
+  }
+
+  .ai-speed-badge {
+    font-size: 2vw;
+    padding: 0.5vw 1vw;
+  }
+
+  .stop-bubble {
+    font-size: 3.5vw;
+    padding: 1vw 2vw;
+    border-width: 1px;
+  }
+
+  /* 中央エリア */
+
+  #center-area {
+    top: 29%;
+    left: 50%;
+    width: 98%;
+    height: 25%;
+    gap: 1.5vw;
+  }
+
+  #graveyard-box {
+    padding: 1.5vw;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+
+  #graveyard-box span {
+    font-size: 2.5vw;
+    margin-bottom: 1vw;
+  }
+
+  #graveyard-card {
+    width: 9vw !important;
+    height: 13vw !important;
+  }
+
+  #field-grid {
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 1vw;
+    padding: 1.5vw;
+    border-radius: 7px;
+    min-width: 0;
+  }
+
+  .field-pile .card {
+    width: 7vw;
+    height: 10vw;
+    max-width: 32px;
+    max-height: 46px;
+    padding: 1px;
+    border-radius: 3px;
+  }
+
+  .field-pile .card-top,
+  .field-pile .card-bottom {
+    font-size: 2vw;
+  }
+
+  .field-pile .card-center {
+    font-size: 3vw;
+  }
+
+  .pile-count {
+    width: 4vw;
+    height: 4vw;
+    min-width: 12px;
+    min-height: 12px;
+    font-size: 2vw;
+    right: -1vw;
+    bottom: -1vw;
+  }
+
+  /* 割り算実行ステージ */
+
+  #action-stage {
+    top: 43%;
+    width: 94%;
+    min-width: 0;
+    padding: 3vw;
+    border-radius: 9px;
+  }
+
+  #action-actor {
+    font-size: 3.5vw;
+    margin-bottom: 2vw;
+  }
+
+  #action-cards-row {
+    gap: 2vw;
+    min-height: 15vw;
+    max-width: 100%;
+  }
+
+  .stage-group {
+    gap: 0.5vw;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .stage-group .card {
+    width: 8vw;
+    height: 11vw;
+  }
+
+  .stage-group .card-top,
+  .stage-group .card-bottom {
+    font-size: 2vw;
+  }
+
+  .stage-group .card-center {
+    font-size: 3vw;
+  }
+
+  .stage-symbol {
+    font-size: 5vw;
+  }
+
+  #action-status {
+    font-size: 3vw;
+    height: auto;
+    min-height: 5vw;
+    margin-top: 2vw;
+    text-align: center;
+  }
+
+  /* プレイヤー操作ゾーン */
+
+  #player-zones {
+    bottom: 22%;
+    left: 50%;
+    width: 98%;
+    height: 14%;
+    gap: 1vw;
+    justify-content: space-between;
+  }
+
+  .drop-zone-wrapper {
+    width: 41%;
+    min-width: 0;
+  }
+
+  .zone-label {
+    font-size: 2.8vw;
+    margin-bottom: 1vw;
+  }
+
+  .drop-zone {
+    border-width: 1px;
+    border-radius: 6px;
+    gap: 0.5vw;
+    padding: 1vw;
+    flex-wrap: wrap;
+    overflow: hidden;
+  }
+
+  .drop-zone .card {
+    width: 7vw;
+    height: 10vw;
+    max-width: 30px;
+    max-height: 43px;
+    padding: 1px;
+    border-radius: 3px;
+  }
+
+  .drop-zone .card-top,
+  .drop-zone .card-bottom {
+    font-size: 2vw;
+  }
+
+  .drop-zone .card-center {
+    font-size: 3vw;
+  }
+
+  #center-controls {
+    width: 15%;
+    gap: 2vw;
+  }
+
+  #complete-btn {
+    font-size: 2.8vw;
+    padding: 2vw 1vw;
+    width: 100%;
+    white-space: nowrap;
+  }
+
+  #clear-zones-btn {
+    font-size: 2.1vw;
+    padding: 1.5vw 0.5vw;
+    width: 100%;
+  }
+
+  /* プレイヤー手札 */
+
+  #player-hand-area {
+    bottom: 1%;
+    left: 50%;
+    width: 98%;
+    height: 18%;
+    justify-content: flex-end;
+  }
+
+  #player-hand {
+    width: 100%;
+    height: 100%;
+    justify-content: center;
+    align-items: flex-end;
+    padding-bottom: 1vw;
+  }
+
+  #player-hand .card {
+    width: 8vw;
+    height: 12vw;
+    max-width: 38px;
+    max-height: 55px;
+    margin-left: -4.5vw;
+    padding: 2px;
+    border-radius: 4px;
+  }
+
+  #player-hand .card:first-child {
+    margin-left: 0;
+  }
+
+  #player-hand .card-top,
+  #player-hand .card-bottom {
+    font-size: 2.1vw;
+  }
+
+  #player-hand .card-center {
+    font-size: 3.5vw;
+  }
+
+  #player-hand .card:hover {
+    transform: translateY(-2vw);
+  }
+
+  /* ストップボタン・情報 */
+
+  #bottom-left-info {
+    bottom: 19%;
+    left: 1%;
+    gap: 1vw;
+    font-size: 2.5vw;
+  }
+
+  #last-quotient {
+    font-size: 2.3vw;
+    padding: 1vw;
+  }
+
+  #stop-btn {
+    font-size: 2.8vw;
+    padding: 1.5vw 2vw;
+  }
+
+  #player-speed-badge {
+    font-size: 2vw !important;
+  }
+
+  #bottom-right-info {
+    bottom: 19%;
+    right: 1%;
+    gap: 1vw;
+  }
+
+  #stop-timer-display {
+    font-size: 3.5vw;
+    padding: 1.5vw;
+  }
+
+  #queue-status {
+    font-size: 2vw;
+    padding: 1vw;
+    max-width: 40vw;
+    text-align: right;
+  }
+
+  /* 終了画面 */
+
+  #finish-banner span {
+    font-size: 15vw;
+  }
+
+  /* リザルト画面 */
+
+  #result-modal {
+    inset: 2%;
+    padding: 3vw;
+    border-radius: 8px;
+    overflow: auto;
+    justify-content: flex-start;
+    gap: 3vw;
+  }
+
+  #result-title {
+    font-size: 5vw;
+  }
+
+  #winner-announcement {
+    font-size: 5vw;
+    text-align: center;
+  }
+
+  #result-table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+    font-size: 2.5vw;
+  }
+
+  #result-table th,
+  #result-table td {
+    padding: 2vw;
+  }
+
+  .hand-mini {
+    font-size: 2vw;
+  }
+
+  #result-actions {
+    gap: 3vw;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  #result-actions .btn {
+    font-size: 3.5vw;
+    padding: 2.5vw 5vw;
+  }
+
+  /* タッチ操作 */
+
+  .card {
+    touch-action: none;
+  }
+
+  .drop-zone {
+    touch-action: none;
+  }
+}
+
+/* 小型スマートフォン向け */
+
+@media screen and (max-width: 380px) and (orientation: portrait) {
+
+  #player-hand .card {
+    width: 7.5vw;
+    margin-left: -4.3vw;
+  }
+
+  .field-pile .card {
+    width: 6.5vw;
+    height: 9vw;
+  }
+
+  #ai-1,
+  #ai-3 {
+    top: 17%;
+  }
+
+  #player-zones {
+    height: 13%;
+  }
+}
+
+/* 横向きスマートフォン */
+
+@media screen and (max-width: 900px) and (orientation: landscape) {
+
+  #game-wrapper {
+    width: min(100vw, 177.78vh);
+    height: min(56.25vw, 100vh);
+    aspect-ratio: 16 / 9;
+  }
+
+  #player-hand .card {
+    width: 4.5vw;
+    height: 6.5vw;
+  }
+
+  #complete-btn {
+    font-size: 1.8vw;
+  }
+}
+
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <!-- タイトル画面 -->
+  <div id="title-screen">
+    <h1>割り算ゲーム</h1>
+    <p>手札のカードを組み合わせて割り算を行い、手札の合計を小さくしよう！</p>
+    <div class="title-buttons">
+      <button class="btn" id="start-game-btn">スタート</button>
+      <button class="btn" id="open-rules-btn">ルール</button>
+    </div>
+  </div>
+
+  <!-- ルール説明モーダル -->
+  <div id="rules-modal">
+    <div id="rules-content">
+      <h2>割り算ゲーム ルール説明</h2>
+      <h3>1. ゲームの目的</h3>
+      <p>配られた12枚のカードを組み合わせて割り算を実行し、手札の数字の合計（仮得点）を小さくして高得点を狙います。複数試合を行い、総得点が<strong>20点以上</strong>になったプレイヤーの勝利です。</p>
+      
+      <h3>2. 山札と場札</h3>
+      <ul>
+        <li><strong>山札（計144枚）：</strong>ハートA〜K(各4枚)、ダイヤA〜9(各8枚)、ダイヤ10〜K(各4枚)、赤ジョーカー(4枚)。1試合で48枚使用し、3試合ごとに144枚をシャッフルし直します。</li>
+        <li><strong>場札（計76枚）：</strong>スペード・クラブのA〜9(各4枚ずつ計8枚)と黒ジョーカー(4枚)が数字ごとに置かれます。</li>
+      </ul>
+
+      <h3>3. 割り算の基本ルール（リアルタイム・スピード進行）</h3>
+      <ul>
+        <li>手札から左の「割られる数」と右の「割る数」にカードをドラッグして並べ（カードの間に挟むことも可能）、<strong>「完了」</strong>ボタンを押します。</li>
+        <li>A=1、ジョーカー=0、J=11、Q=12、K=13として扱います（10〜13は1枚のカードとしてそのまま桁に入ります。先頭の桁に0は使えません）。</li>
+        <li>割り算が成功すると、<strong>商（割り算の答え）と同じ数字のカードを場から引き</strong>、<strong>割られる数のカードのうち黒(♠♣)は場へ、赤(♥♦)と10〜Kは墓地へ</strong>送ります。割る数は手札に戻ります。</li>
+        <li><strong>2の累乗ボーナス：</strong>割られる数が2の累乗（2, 4, 8, 16, 32, 64, 128...）の場合、次の割り算の実行アニメーション速度が<strong>3倍速（1秒）</strong>になります！</li>
+      </ul>
+
+      <h3>4. 禁止行動（ペナルティ：手札に戻りターン強制終了）</h3>
+      <ul>
+        <li>割り切れない割り算、または 0 や 1 で割る割り算。</li>
+        <li>商のカードが場に1枚でも不足している場合。</li>
+        <li>手札に同じ数字のカードが5枚以上になる場合（※初期手札で5枚以上ある場合はそれ以上増やせず、一度4枚以下になると以降は5枚以上にできません）。</li>
+      </ul>
+
+      <h3>5. ストップと得点計算</h3>
+      <ul>
+        <li>手札の合計が<strong>10以下</strong>になると「ストップ」を宣言できます。宣言後、他の3人が1回ずつ行動（または1分経過）すると試合終了です。</li>
+        <li><strong>得点式：</strong><code>(1 ÷ 仮得点 + 1 ÷ 割り算回数) × 10 + 順位ボーナス(1位:+2点)</code></li>
+        <li><strong>特殊役：</strong>仮得点がちょうど3点なら<strong>「スペシャルスリー（5点）」</strong>、さらに0(ジョーカー)を1枚も含まない場合は<strong>「パーフェクトスリー（8点・確定1位）」</strong>となります（順位ボーナス重複可）。</li>
+      </ul>
+    </div>
+    <button class="btn" id="rules-close-btn">閉じる</button>
+  </div>
+
+  <!-- ゲーム画面 -->
+  <div id="game-screen">
+    <!-- 上部情報 -->
+    <div id="top-bar">
+      <div class="info-badge" id="match-info">第1試合 | 山札残り: 96枚</div>
+      <div class="info-badge" id="scores-bar">あなた: 0点 | AI-1: 0点 | AI-2: 0点 | AI-3: 0点</div>
+    </div>
+
+    <!-- AI 1 (左) -->
+    <div class="ai-area" id="ai-1">
+      <div class="ai-info">
+        <span id="ai-1-name">AI-1</span>
+        <span id="ai-1-count">12枚</span>
+        <span class="ai-speed-badge" id="ai-1-speed">3倍速!</span>
+      </div>
+      <div class="ai-hand" id="ai-1-hand"></div>
+      <div class="stop-bubble" id="ai-1-stop" style="top: -2.8vw;">ストップ！</div>
+    </div>
+
+    <!-- AI 2 (上) -->
+    <div class="ai-area" id="ai-2">
+      <div class="ai-info">
+        <span id="ai-2-name">AI-2</span>
+        <span id="ai-2-count">12枚</span>
+        <span class="ai-speed-badge" id="ai-2-speed">3倍速!</span>
+      </div>
+      <div class="ai-hand" id="ai-2-hand"></div>
+      <div class="stop-bubble" id="ai-2-stop" style="bottom: -2.8vw;">ストップ！</div>
+    </div>
+
+    <!-- AI 3 (右) -->
+    <div class="ai-area" id="ai-3">
+      <div class="ai-info">
+        <span id="ai-3-name">AI-3</span>
+        <span id="ai-3-count">12枚</span>
+        <span class="ai-speed-badge" id="ai-3-speed">3倍速!</span>
+      </div>
+      <div class="ai-hand" id="ai-3-hand"></div>
+      <div class="stop-bubble" id="ai-3-stop" style="top: -2.8vw;">ストップ！</div>
+    </div>
+
+    <!-- 中央エリア (墓地 & 場札) -->
+    <div id="center-area">
+      <div id="graveyard-box">
+        <span>墓地 (<span id="graveyard-count">0</span>)</span>
+        <div id="graveyard-card" class="card empty-slot">空</div>
+      </div>
+      <div id="field-grid"></div>
+    </div>
+
+    <!-- 割り算アニメーションステージ -->
+    <div id="action-stage">
+      <div id="action-actor">プレイヤーの割り算</div>
+      <div id="action-cards-row"></div>
+      <div id="action-status"></div>
+    </div>
+
+    <!-- プレイヤー選択ゾーン -->
+    <div id="player-zones">
+      <div class="drop-zone-wrapper">
+        <div class="zone-label">＜割られる数＞</div>
+        <div class="drop-zone" id="dividend-zone" data-zone="dividend"></div>
+      </div>
+
+      <div id="center-controls">
+  <button class="btn" id="complete-btn" disabled>完了</button>
+  <button class="btn" id="pass-turn-btn" disabled>行動終了</button>
+  <button id="clear-zones-btn">手札に戻す</button>
+</div>
+
+      <div class="drop-zone-wrapper">
+        <div class="zone-label">＜割る数＞</div>
+        <div class="drop-zone" id="divisor-zone" data-zone="divisor"></div>
+      </div>
+    </div>
+
+    <!-- プレイヤー手札 -->
+    <div id="player-hand-area">
+      <div class="stop-bubble" id="player-stop" style="top: -3vw;">ストップ！</div>
+      <div id="player-hand"></div>
+    </div>
+
+    <!-- 左下情報＆ストップボタン -->
+    <div id="bottom-left-info">
+      <div id="last-quotient">前回の商: -</div>
+      <div style="display:flex; align-items:center; gap:0.8vw;">
+        <button class="btn" id="stop-btn" disabled>ストップ (合計: -)</button>
+        <span id="player-speed-badge" class="ai-speed-badge" style="font-size:0.95vw; padding:0.3vw 0.6vw;">次回の実行: 3倍速!</span>
+      </div>
+    </div>
+
+    <!-- 右下情報 -->
+    <div id="bottom-right-info">
+      <div id="stop-timer-display">残り時間: 60秒</div>
+      <div id="queue-status">待機中: なし</div>
+    </div>
+
+    <!-- 終了バナー -->
+    <div id="finish-banner"><span>終了</span></div>
+
+    <!-- リザルトモーダル -->
+    <div id="result-modal">
+      <h2 id="result-title">試合結果</h2>
+      <div id="winner-announcement"></div>
+      <table id="result-table">
+        <thead>
+          <tr>
+            <th>順位</th>
+            <th>プレイヤー</th>
+            <th>最終手札</th>
+            <th>仮得点</th>
+            <th>割り算回数</th>
+            <th>順位ボーナス</th>
+            <th>今回得点</th>
+            <th>総得点</th>
+          </tr>
+        </thead>
+        <tbody id="result-tbody"></tbody>
+      </table>
+      <div id="result-actions">
+        <button class="btn" id="next-game-btn">次のゲーム</button>
+        <button class="btn" id="to-title-btn">タイトルへ
+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ドラッグ用ゴースト -->
+  <div id="drag-ghost"></div>
+</div>
+
+<script>
+/**
+ * 割り算ゲーム コアロジック
+ */
+(() => {
+  // 定数・状態定義
+  const SUITS = { HEART: '♥', DIAMOND: '♦', SPADE: '♠', CLUB: '♣', JOKER_RED: 'JR', JOKER_BLACK: 'JB' };
+  const FIELD_ORDER = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4];
+
+  let deck = [];
+  let matchCount = 0; // 1, 2, 3...
+  let fieldPiles = {}; // {0: [...], 1: [...], ..., 9: [...]}
+  let graveyard = [];
+
+  let players = [];
+  let actionQueue = [];
+  let isProcessingAction = false;
+
+  // ストップ関連
+  let stopCallerId = null;
+  let stopRemainingActors = new Set();
+  let stopTimerInterval = null;
+  let stopTimeLeft = 60;
+  let isMatchOver = false;
+  // 非同期処理の世代管理（二重実行・前試合の処理残りを防止）
+  let matchGeneration = 0;
+  let actionGeneration = 0;
+
+  // ドラッグ＆ドロップ管理
+  let dragState = null; // { cardId, source, sourceIndex, ghostEl }
+
+  // DOM要素キャッシュ
+  const titleScreen = document.getElementById('title-screen');
+  const rulesModal = document.getElementById('rules-modal');
+  const gameScreen = document.getElementById('game-screen');
+  const fieldGrid = document.getElementById('field-grid');
+  const dividendZone = document.getElementById('dividend-zone');
+  const divisorZone = document.getElementById('divisor-zone');
+  const playerHandEl = document.getElementById('player-hand');
+  const completeBtn = document.getElementById('complete-btn');
+  const stopBtn = document.getElementById('stop-btn');
+  const dragGhost = document.getElementById('drag-ghost');
+
+  // ユーティリティ
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+  const shuffle = (arr) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  };
+
+  function getCardLabel(val) {
+    if (val === 0) return 'JOKER';
+    if (val === 1) return 'A';
+    if (val === 11) return 'J';
+    if (val === 12) return 'Q';
+    if (val === 13) return 'K';
+    return String(val);
+  }
+
+  function isRedCard(card) {
+    return card.suit === SUITS.HEART || card.suit === SUITS.DIAMOND || card.suit === SUITS.JOKER_RED;
+  }
+
+
+function isPowerOfTwo(n) {
+  try {
+    const value = BigInt(n);
+
+    return value >= 2n &&
+      (value & (value - 1n)) === 0n;
+
+  } catch (error) {
+    return false;
+  }
+}
+
+function buildNumberFromCards(cards) {
+  if (!cards || cards.length === 0) return null;
+
+  if (cards[0].value === 0) return null;
+
+  let str = '';
+
+  for (const c of cards) {
+    str += String(c.value);
+  }
+
+  try {
+    return BigInt(str);
+  } catch (error) {
+    return null;
+  }
+}
+
+
+  // カードDOM生成
+  function createCardElement(card, isBack = false) {
+    const el = document.createElement('div');
+    if (isBack) {
+      el.className = 'card back';
+      return el;
+    }
+    const red = isRedCard(card);
+    el.className = `card ${red ? 'red' : 'black'}`;
+    el.dataset.cardId = card.id;
+
+    const label = getCardLabel(card.value);
+    const suitSymbol = (card.suit === SUITS.JOKER_RED || card.suit === SUITS.JOKER_BLACK) ? '★' : card.suit;
+
+    el.innerHTML = `
+      <div class="card-top">${label === 'JOKER' ? 'JK' : label}<br>${suitSymbol}</div>
+      <div class="card-center">${label === 'JOKER' ? '★' : suitSymbol}</div>
+      <div class="card-bottom">${label === 'JOKER' ? 'JK' : label}<br>${suitSymbol}</div>
+    `;
+    return el;
+  }
+
+  // 山札144枚生成
+  function buildDeck() {
+    const newDeck = [];
+    let uid = 1;
+    for (let v = 1; v <= 13; v++) {
+      for (let i = 0; i < 4; i++) newDeck.push({ id: `d_${uid++}`, value: v, suit: SUITS.HEART });
+    }
+    for (let v = 1; v <= 9; v++) {
+      for (let i = 0; i < 8; i++) newDeck.push({ id: `d_${uid++}`, value: v, suit: SUITS.DIAMOND });
+    }
+    for (let v = 10; v <= 13; v++) {
+      for (let i = 0; i < 4; i++) newDeck.push({ id: `d_${uid++}`, value: v, suit: SUITS.DIAMOND });
+    }
+    for (let i = 0; i < 4; i++) {
+      newDeck.push({ id: `d_${uid++}`, value: 0, suit: SUITS.JOKER_RED });
+    }
+    return shuffle(newDeck);
+  }
+
+  // 場札76枚生成
+  function buildField() {
+    const piles = {};
+    let uid = 1;
+    for (let v = 1; v <= 9; v++) {
+      const arr = [];
+      for (let i = 0; i < 4; i++) arr.push({ id: `f_${uid++}`, value: v, suit: SUITS.SPADE });
+      for (let i = 0; i < 4; i++) arr.push({ id: `f_${uid++}`, value: v, suit: SUITS.CLUB });
+      piles[v] = shuffle(arr);
+    }
+    const jokers = [];
+    for (let i = 0; i < 4; i++) jokers.push({ id: `f_${uid++}`, value: 0, suit: SUITS.JOKER_BLACK });
+    piles[0] = shuffle(jokers);
+    return piles;
+  }
+
+  // ゲーム全体の初期化
+  function initFullGame() {
+    matchCount = 0;
+    deck = buildDeck();
+    fieldPiles = buildField();
+    graveyard = [];
+    players = [
+      { id: 0, name: 'あなた', isAI: false, totalScore: 0 },
+      { id: 1, name: 'AI-1', isAI: true, totalScore: 0 },
+      { id: 2, name: 'AI-2', isAI: true, totalScore: 0 },
+      { id: 3, name: 'AI-3', isAI: true, totalScore: 0 }
+    ];
+    startMatch();
+  }
+
+  // 1試合の開始処理
+function startMatch() {
+    matchGeneration++;
+    actionGeneration++;
+
+    if (stopTimerInterval !== null) {
+        clearInterval(stopTimerInterval);
+        stopTimerInterval = null;
+    }
+
+    dragState = null;
+    dragGhost.style.display = 'none';
+
+    matchCount++;
+
+    isMatchOver = false;
+    actionQueue = [];
+    isProcessingAction = false;
+    stopCallerId = null;
+    stopRemainingActors.clear();
+    stopTimeLeft = 60;
+
+    if (deck.length < 48) {
+        deck = buildDeck();
+    }
+
+    if (matchCount > 1) {
+      for (const p of players) {
+        const allCards = [...p.hand, ...p.dividend, ...p.divisor];
+        for (const c of allCards) {
+          if (!isRedCard(c) && c.value >= 0 && c.value <= 9) {
+            fieldPiles[c.value].push(c);
+          } else {
+            graveyard.push(c);
+          }
+        }
+      }
+      for (let v = 0; v <= 9; v++) {
+        shuffle(fieldPiles[v]);
+      }
+    }
+
+    for (const p of players) {
+      p.hand = [];
+      p.dividend = [];
+      p.divisor = [];
+      p.divCount = 0;
+      p.speedBonus = false;
+      p.isQueuedOrActing = false;
+      p.hasActedAfterStop = false;
+
+      for (let i = 0; i < 12; i++) {
+        p.hand.push(deck.pop());
+      }
+      sortHand(p.hand);
+
+      p.maxAllowedPerNum = {};
+      const counts = countNumbers(p.hand);
+      for (let v = 0; v <= 13; v++) {
+        const c = counts[v] || 0;
+        p.maxAllowedPerNum[v] = c >= 5 ? c : 4;
+      }
+    }
+
+    document.getElementById('result-modal').style.display = 'none';
+    document.getElementById('finish-banner').style.display = 'none';
+    document.getElementById('action-stage').style.display = 'none';
+    document.getElementById('stop-timer-display').style.display = 'none';
+    document.getElementById('last-quotient').textContent = '前回の商: -';
+    document.querySelectorAll('.stop-bubble').forEach(el => el.style.display = 'none');
+
+    renderAll();
+    scheduleAllAIs();
+  }
+
+  function sortHand(hand) {
+    hand.sort((a, b) => b.value - a.value);
+  }
+
+  function countNumbers(cards) {
+    const map = {};
+    for (const c of cards) {
+      map[c.value] = (map[c.value] || 0) + 1;
+    }
+    return map;
+  }
+
+  function renderAll() {
+    document.getElementById('match-info').textContent = `第${matchCount}試合 | 山札残り: ${deck.length}枚`;
+    document.getElementById('scores-bar').textContent = players.map(p => `${p.name}: ${p.totalScore.toFixed(1).replace(/\.0$/, '')}点`).join(' | ');
+
+    document.getElementById('graveyard-count').textContent = graveyard.length;
+    const gyCardEl = 
+document.getElementById('graveyard-count').textContent =
+  graveyard.length;
+
+const gyCardEl = document.getElementById('graveyard-card');
+
+if (graveyard.length > 0) {
+
+  const topCard = graveyard[graveyard.length - 1];
+
+  const newCardEl = createCardElement(topCard);
+
+  newCardEl.id = 'graveyard-card';
+
+  gyCardEl.replaceWith(newCardEl);
+
+} else {
+
+  gyCardEl.className = 'card empty-slot';
+  gyCardEl.innerHTML = '空';
+}
+
+    fieldGrid.innerHTML = '';
+    for (const num of FIELD_ORDER) {
+      const pile = fieldPiles[num];
+      const pileDiv = document.createElement('div');
+      pileDiv.className = 'field-pile';
+
+      if (pile.length > 0) {
+        const topCard = pile[pile.length - 1];
+        pileDiv.appendChild(createCardElement(topCard));
+      } else {
+        const empty = document.createElement('div');
+        empty.className = 'card empty-slot';
+        empty.innerHTML = `<span style="font-size:0.85vw;">${getCardLabel(num)}</span>`;
+        pileDiv.appendChild(empty);
+      }
+      const badge = document.createElement('div');
+      badge.className = 'pile-count';
+      badge.textContent = pile.length;
+      pileDiv.appendChild(badge);
+      fieldGrid.appendChild(pileDiv);
+    }
+
+    for (let i = 1; i <= 3; i++) {
+      const ai = players[i];
+      const totalCards = ai.hand.length + ai.dividend.length + ai.divisor.length;
+      document.getElementById(`ai-${i}-count`).textContent = `${totalCards}枚`;
+      document.getElementById(`ai-${i}-speed`).style.display = ai.speedBonus ? 'inline-block' : 'none';
+      const handContainer = document.getElementById(`ai-${i}-hand`);
+      handContainer.innerHTML = '';
+      for (let c = 0; c < ai.hand.length; c++) {
+        handContainer.appendChild(createCardElement(null, true));
+      }
+    }
+
+
+    const me = players[0];
+    renderPlayerCards(me);
+
+    const canComplete = !isMatchOver && !me.isQueuedOrActing && me.dividend.length > 0 && me.divisor.length > 0 &&
+      (stopCallerId === null || (stopRemainingActors.has(0) && !me.hasActedAfterStop));
+    completeBtn.disabled = !canComplete;
+const passBtn = document.getElementById('pass-turn-btn');
+
+passBtn.disabled =
+  isMatchOver ||
+  stopCallerId === null ||
+  !stopRemainingActors.has(0) ||
+  me.hasActedAfterStop ||
+  me.isQueuedOrActing;
+    const allPlayerCards = [...me.hand, ...me.dividend, ...me.divisor];
+    const handSum = allPlayerCards.reduce((acc, c) => acc + c.value, 0);
+    stopBtn.textContent = `ストップ (合計: ${handSum})`;
+    const canStop = !isMatchOver && stopCallerId === null && handSum <= 10 && !me.isQueuedOrActing;
+    stopBtn.disabled = !canStop;
+
+    document.getElementById('player-speed-badge').style.display = me.speedBonus ? 'inline-block' : 'none';
+
+    if (actionQueue.length === 0) {
+      document.getElementById('queue-status').textContent = '待機中: なし';
+    } else {
+      const names = actionQueue.map(id => players[id].name).join(' → ');
+      document.getElementById('queue-status').textContent = `待機順: ${names}`;
+    }
+  }
+
+  function renderPlayerCards(me) {
+    dividendZone.innerHTML = '';
+    me.dividend.forEach((card, idx) => {
+      const el = createCardElement(card);
+      attachDragEvents(el, card, 'dividend', idx);
+      dividendZone.appendChild(el);
+    });
+
+    divisorZone.innerHTML = '';
+    me.divisor.forEach((card, idx) => {
+      const el = createCardElement(card);
+      attachDragEvents(el, card, 'divisor', idx);
+      divisorZone.appendChild(el);
+    });
+
+    playerHandEl.innerHTML = '';
+    me.hand.forEach((card, idx) => {
+      const el = createCardElement(card);
+      attachDragEvents(el, card, 'hand', idx);
+      playerHandEl.appendChild(el);
+    });
+  }
+
+  function attachDragEvents(el, card, source, sourceIndex) {
+    const onStart = (clientX, clientY) => {
+      const me = players[0];
+      if (isMatchOver || me.isQueuedOrActing) return;
+      if (stopCallerId !== null && (!stopRemainingActors.has(0) || me.hasActedAfterStop)) return;
+
+      dragState = { card, source, sourceIndex };
+      dragGhost.innerHTML = '';
+      const clone = createCardElement(card);
+      clone.style.width = '4.4vw';
+      clone.style.height = '6.2vw';
+      dragGhost.appendChild(clone);
+      dragGhost.style.display = 'block';
+      moveGhost(clientX, clientY);
+      el.style.opacity = '0.35';
+    };
+
+    el.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      onStart(e.clientX, e.clientY);
+    });
+
+    el.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      e.preventDefault();
+      onStart(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+  }
+
+  function moveGhost(x, y) {
+    dragGhost.style.left = `${x - dragGhost.offsetWidth / 2}px`;
+    dragGhost.style.top = `${y - dragGhost.offsetHeight / 2}px`;
+  }
+
+  function handleDragMove(clientX, clientY) {
+    if (!dragState) return;
+    moveGhost(clientX, clientY);
+
+    [dividendZone, divisorZone].forEach(zone => {
+      const rect = zone.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+        zone.classList.add('drag-over');
+      } else {
+        zone.classList.remove('drag-over');
+      }
+    });
+  }
+
+ 
+function handleDragEnd(clientX, clientY) {
+  if (!dragState) return;
+
+  dragGhost.style.display = 'none';
+
+  [dividendZone, divisorZone].forEach(z =>
+    z.classList.remove('drag-over')
+  );
+
+  const me = players[0];
+
+  const { card, source } = dragState;
+  dragState = null;
+
+  if (isMatchOver || me.isQueuedOrActing) {
+    renderAll();
+    return;
+  }
+
+  if (
+    stopCallerId !== null &&
+    (!stopRemainingActors.has(0) || me.hasActedAfterStop)
+  ) {
+    renderAll();
+    return;
+  }
+
+  let sourceArray;
+
+  if (source === 'hand') sourceArray = me.hand;
+  else if (source === 'dividend') sourceArray = me.dividend;
+  else if (source === 'divisor') sourceArray = me.divisor;
+
+  const actualIndex = sourceArray.findIndex(
+    c => c.id === card.id
+  );
+
+  if (actualIndex === -1) {
+    renderAll();
+    return;
+  }
+
+  let targetZone = null;
+
+  for (const zone of [dividendZone, divisorZone]) {
+    const rect = zone.getBoundingClientRect();
+
+    if (
+      clientX >= rect.left &&
+      clientX <= rect.right &&
+      clientY >= rect.top &&
+      clientY <= rect.bottom
+    ) {
+      targetZone = zone.dataset.zone;
+      break;
+    }
+  }
+
+  sourceArray.splice(actualIndex, 1);
+
+  if (targetZone) {
+    const zoneEl =
+      targetZone === 'dividend'
+        ? dividendZone
+        : divisorZone;
+
+    const targetArr =
+      targetZone === 'dividend'
+        ? me.dividend
+        : me.divisor;
+
+  const cardEls = Array.from(
+  zoneEl.querySelectorAll('.card')
+).filter(el => el.dataset.cardId !== card.id);
+
+    let insertIdx = targetArr.length;
+
+    for (let i = 0; i < cardEls.length; i++) {
+      const rect = cardEls[i].getBoundingClientRect();
+
+      if (clientX < rect.left + rect.width / 2) {
+        insertIdx = i;
+        break;
+      }
+    }
+
+    targetArr.splice(insertIdx, 0, card);
+  } else {
+    me.hand.push(card);
+    sortHand(me.hand);
+  }
+
+  renderAll();
+}
+
+
+  window.addEventListener('mousemove', (e) => handleDragMove(e.clientX, e.clientY));
+  window.addEventListener('mouseup', (e) => handleDragEnd(e.clientX, e.clientY));
+  window.addEventListener('touchmove', (e) => {
+    if (dragState && e.touches.length === 1) {
+      e.preventDefault();
+      handleDragMove(e.touches[0].clientX, e.touches[0].clientY);
+    }
+  }, { passive: false });
+  window.addEventListener('touchend', (e) => {
+    if (dragState && e.changedTouches.length > 0) {
+      handleDragEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+    }
+  });
+
+window.addEventListener('touchcancel', () => {
+    if (!dragState) return;
+
+    dragState = null;
+
+    dragGhost.style.display = 'none';
+
+    dividendZone.classList.remove('drag-over');
+    divisorZone.classList.remove('drag-over');
+
+    renderAll();
+});
+  document.getElementById('clear-zones-btn').addEventListener('click', () => {
+    const me = players[0];
+    if (me.isQueuedOrActing || isMatchOver) return;
+    me.hand.push(...me.dividend, ...me.divisor);
+    me.dividend = [];
+    me.divisor = [];
+    sortHand(me.hand);
+    renderAll();
+  });
+
+  completeBtn.addEventListener('click', () => {
+    const me = players[0];
+    if (completeBtn.disabled) return;
+    enqueueDivision(0);
+  });
+
+document.getElementById('pass-turn-btn')
+  .addEventListener('click', () => {
+
+    const me = players[0];
+
+    if (
+      isMatchOver ||
+      stopCallerId === null ||
+      !stopRemainingActors.has(0) ||
+      me.hasActedAfterStop ||
+      me.isQueuedOrActing
+    ) return;
+
+    // 選択中のカードを手札に戻す
+    me.hand.push(...me.dividend, ...me.divisor);
+
+    me.dividend = [];
+    me.divisor = [];
+
+    sortHand(me.hand);
+
+    // 行動終了
+    me.hasActedAfterStop = true;
+
+    renderAll();
+    checkStopCompletion();
+});
+  function enqueueDivision(playerId) {
+    const p = players[playerId];
+    if (isMatchOver || p.isQueuedOrActing) return;
+    if (stopCallerId !== null && (!stopRemainingActors.has(playerId) || p.hasActedAfterStop)) return;
+
+    p.isQueuedOrActing = true;
+    actionQueue.push(playerId);
+    renderAll();
+    processQueue();
+  }
+
+
+  async function processQueue() {
+    if (isProcessingAction || actionQueue.length === 0 || isMatchOver) return;
+
+    isProcessingAction = true;
+    const currentActionGeneration = actionGeneration;
+
+    const isCancelled = () =>
+      isMatchOver || currentActionGeneration !== actionGeneration;
+
+    const playerId = actionQueue.shift();
+    const p = players[playerId];
+
+    renderAll();
+
+    const speedMult = p.speedBonus ? 1 / 3 : 1;
+    p.speedBonus = false;
+
+    const stage = document.getElementById('action-stage');
+    const actorEl = document.getElementById('action-actor');
+    const rowEl = document.getElementById('action-cards-row');
+    const statusEl = document.getElementById('action-status');
+
+    stage.style.display = 'flex';
+
+    actorEl.textContent =
+      `${p.name} の割り算 ${speedMult < 1 ? '【⚡3倍速ボーナス中！】' : ''}`;
+
+    rowEl.innerHTML = '';
+    statusEl.textContent = '';
+
+    // 割られる数の表示
+    const divGroup = document.createElement('div');
+    divGroup.className = 'stage-group';
+    rowEl.appendChild(divGroup);
+
+    const step1Delay =
+      (500 * speedMult) / Math.max(1, p.dividend.length);
+
+    for (const c of p.dividend) {
+      if (isCancelled()) return;
+
+      divGroup.appendChild(createCardElement(c));
+      await sleep(step1Delay);
+    }
+
+    if (isCancelled()) return;
+
+    // 割り算記号
+    const symDiv = document.createElement('div');
+    symDiv.className = 'stage-symbol';
+    symDiv.textContent = '÷';
+    rowEl.appendChild(symDiv);
+
+    // 割る数の表示
+    const dsrGroup = document.createElement('div');
+    dsrGroup.className = 'stage-group';
+    rowEl.appendChild(dsrGroup);
+
+    const step2Delay =
+      (500 * speedMult) / Math.max(1, p.divisor.length);
+
+    for (const c of p.divisor) {
+      if (isCancelled()) return;
+
+      dsrGroup.appendChild(createCardElement(c));
+      await sleep(step2Delay);
+    }
+
+    if (isCancelled()) return;
+
+    statusEl.style.color = '#f1c40f';
+    statusEl.textContent = '判定中...';
+
+    await sleep(500 * speedMult);
+
+    if (isCancelled()) return;
+
+    // 割り算の判定
+    const validation = validateDivision(p);
+
+    if (!validation.valid) {
+      statusEl.style.color = '#e74c3c';
+      statusEl.textContent = `失敗！ ${validation.reason}`;
+
+      // ペナルティ：カードをすべて手札に戻す
+      p.hand.push(...p.dividend, ...p.divisor);
+
+      p.dividend = [];
+      p.divisor = [];
+
+      sortHand(p.hand);
+
+      await sleep(1000 * speedMult);
+
+    } else {
+      const {
+        dividendNum,
+        quotient,
+        quotientDigits
+      } = validation;
+
+      statusEl.style.color = '#2ecc71';
+      statusEl.textContent = `${dividendNum} ÷ ${validation.divisorNum} = ${quotient} 成功！`;
+
+      // 2の累乗ボーナス
+      if (isPowerOfTwo(dividendNum)) {
+        p.speedBonus = true;
+      }
+
+      // 割り算回数
+      p.divCount++;
+
+      // 割られる数のカードを処理
+      for (const c of p.dividend) {
+
+        // 黒いカードで、数字が0～9なら場に戻す
+        if (!isRedCard(c) && c.value >= 0 && c.value <= 9) {
+          fieldPiles[c.value].push(c);
+        } else {
+          // 赤いカードや10～Kは墓地へ
+          graveyard.push(c);
+        }
+      }
+
+      // 割る数は手札に戻す
+      p.hand.push(...p.divisor);
+
+      // 商の各桁に対応するカードを場から取得
+      for (const digit of quotientDigits) {
+
+  const pile = fieldPiles[digit];
+
+  if (!pile || pile.length === 0) {
+    throw new Error(
+      `場札の${digit}のカードが不足しています`
+    );
+  }
+
+  p.hand.push(pile.pop());
+}
+
+      // 使用したカードをクリア
+      p.dividend = [];
+      p.divisor = [];
+
+      sortHand(p.hand);
+
+      await sleep(1000 * speedMult);
+    }
+
+    if (isCancelled()) return;
+
+    // 実行ステージを閉じる
+    stage.style.display = 'none';
+
+    // 実行状態を解除
+    p.isQueuedOrActing = false;
+
+    // ストップ宣言後の行動完了処理
+    if (stopCallerId !== null && playerId !== stopCallerId) {
+      p.hasActedAfterStop = true;
+    }
+
+    renderAll();
+
+    // ストップ後の全員の行動が完了したか確認
+    if (stopCallerId !== null) {
+      checkStopCompletion();
+    }
+
+    isProcessingAction = false;
+
+    // 次のプレイヤーの処理
+    if (!isMatchOver && actionQueue.length > 0) {
+      processQueue();
+    }
+  }
+
+  // アニメーション中断処理
+  function abortStage() {
+    document.getElementById('action-stage').style.display = 'none';
+    isProcessingAction = false;
+  }
+
+
+function validateDivision(p) {
+  const dividendNum = buildNumberFromCards(p.dividend);
+  const divisorNum = buildNumberFromCards(p.divisor);
+
+  if (dividendNum === null || divisorNum === null) {
+    return {
+      valid: false,
+      reason: '先頭に0は使えません'
+    };
+  }
+
+  if (divisorNum === 0n || divisorNum === 1n) {
+    return {
+      valid: false,
+      reason: '0または1では割れません'
+    };
+  }
+
+  if (dividendNum % divisorNum !== 0n) {
+    return {
+      valid: false,
+      reason: '割り切れません'
+    };
+  }
+
+  const quotient = dividendNum / divisorNum;
+
+  const quotientDigits = String(quotient)
+    .split('')
+    .map(Number);
+
+  // 商に必要な数字ごとの枚数を集計
+  const neededFromField = {};
+
+  for (const d of quotientDigits) {
+    neededFromField[d] =
+      (neededFromField[d] || 0) + 1;
+  }
+
+  // 割られる数から場に戻る黒いカードを集計
+  const returnedFieldCounts = {};
+
+  for (const c of p.dividend) {
+    if (!isRedCard(c) && c.value >= 0 && c.value <= 9) {
+      returnedFieldCounts[c.value] =
+        (returnedFieldCounts[c.value] || 0) + 1;
+    }
+  }
+
+  // 現在の場札と戻ってくるカードを合わせて判定
+  for (const [digitStr, needCount] of
+    Object.entries(neededFromField)) {
+
+    const d = Number(digitStr);
+
+    const availableCount =
+      (fieldPiles[d]?.length || 0) +
+      (returnedFieldCounts[d] || 0);
+
+    if (availableCount < needCount) {
+      return {
+        valid: false,
+        reason: `場の「${getCardLabel(d)}」が不足`
+      };
+    }
+  }
+
+  // 割り算後に手札へ残るカード
+  const remainingCards = [
+    ...p.hand,
+    ...p.divisor
+  ];
+
+  const currentCounts = countNumbers(remainingCards);
+  const afterCounts = { ...currentCounts };
+
+  // 商の各桁を追加
+  for (const d of quotientDigits) {
+    afterCounts[d] =
+      (afterCounts[d] || 0) + 1;
+  }
+
+  // 同じ数字のカードの上限チェック
+  for (let v = 0; v <= 13; v++) {
+    const currentCount = currentCounts[v] || 0;
+    const initialLimit = p.maxAllowedPerNum[v] || 4;
+
+    const limit =
+      initialLimit > 4 && currentCount > 4
+        ? initialLimit
+        : 4;
+
+    if ((afterCounts[v] || 0) > limit) {
+      return {
+        valid: false,
+        reason: `同じ数字(${getCardLabel(v)})が上限超過`
+      };
+    }
+  }
+
+  return {
+    valid: true,
+    dividendNum,
+    divisorNum,
+    quotient,
+    quotientDigits
+  };
+}
+  stopBtn.addEventListener('click', () => {
+    if (stopBtn.disabled) return;
+    declareStop(0);
+  });
+
+
+function declareStop(callerId) {
+  if (isMatchOver || stopCallerId !== null) return;
+
+  stopCallerId = callerId;
+
+  // ドラッグ状態を解除
+  dragState = null;
+  dragGhost.style.display = 'none';
+
+  dividendZone.classList.remove('drag-over');
+  divisorZone.classList.remove('drag-over');
+
+  // 実行中の非同期処理を無効化
+  actionGeneration++;
+
+  // 既存タイマーを停止
+  if (stopTimerInterval !== null) {
+    clearInterval(stopTimerInterval);
+    stopTimerInterval = null;
+  }
+
+  const bubbleId = callerId === 0
+    ? 'player-stop'
+    : `ai-${callerId}-stop`;
+
+  document.getElementById(bubbleId).style.display = 'block';
+
+  // 待機中の処理を破棄
+  actionQueue = [];
+  isProcessingAction = false;
+
+  // 全員のカードを手札に戻す
+  for (const p of players) {
+    p.hand.push(...p.dividend, ...p.divisor);
+
+    p.dividend = [];
+    p.divisor = [];
+
+    p.isQueuedOrActing = false;
+
+    sortHand(p.hand);
+  }
+
+  abortStage();
+
+  // ストップ宣言者以外が行動する
+  stopRemainingActors = new Set(
+    [0, 1, 2, 3].filter(id => id !== callerId)
+  );
+
+  stopTimeLeft = 60;
+
+  const timerEl = document.getElementById('stop-timer-display');
+
+  timerEl.style.display = 'block';
+  timerEl.textContent = `残り時間: ${stopTimeLeft}秒`;
+
+  stopTimerInterval = setInterval(() => {
+    if (isMatchOver) {
+      clearInterval(stopTimerInterval);
+      stopTimerInterval = null;
+      return;
+    }
+
+    stopTimeLeft--;
+
+    timerEl.textContent = `残り時間: ${stopTimeLeft}秒`;
+
+    if (stopTimeLeft <= 0) {
+      clearInterval(stopTimerInterval);
+      stopTimerInterval = null;
+      endMatch();
+    }
+  }, 1000);
+
+  renderAll();
+}
+
+  
+function checkStopCompletion() {
+  if (isMatchOver || stopCallerId === null) return;
+
+  for (const id of stopRemainingActors) {
+    if (!players[id].hasActedAfterStop) {
+      return;
+    }
+  }
+
+  if (stopTimerInterval !== null) {
+    clearInterval(stopTimerInterval);
+    stopTimerInterval = null;
+  }
+
+  endMatch();
+}
+
+
+  async function endMatch() {
+  if (isMatchOver) return;
+
+  const currentMatchGeneration = matchGeneration;
+
+  isMatchOver = true;
+
+  // 非同期処理を無効化
+  actionGeneration++;
+
+  // タイマー停止
+  if (stopTimerInterval !== null) {
+    clearInterval(stopTimerInterval);
+    stopTimerInterval = null;
+  }
+
+  // 実行待ちのアクションを破棄
+  actionQueue = [];
+  isProcessingAction = false;
+
+  abortStage();
+
+  // 全プレイヤーのカードを手札に戻す
+  for (const p of players) {
+    p.hand.push(...p.dividend, ...p.divisor);
+
+    p.dividend = [];
+    p.divisor = [];
+
+    p.isQueuedOrActing = false;
+
+    sortHand(p.hand);
+  }
+
+  renderAll();
+
+  const banner = document.getElementById('finish-banner');
+  banner.style.display = 'flex';
+
+  await sleep(1600);
+
+  // 新しい試合が始まっていたら古い結果を表示しない
+  if (currentMatchGeneration !== matchGeneration) return;
+
+  banner.style.display = 'none';
+
+  calculateAndShowResults();
+}
+
+
+  function calculateAndShowResults() {
+    const results = players.map(p => {
+      const tempScore = p.hand.reduce((sum, c) => sum + c.value, 0);
+      const zeroCount = p.hand.filter(c => c.value === 0).length;
+      const nonZeroCount = p.hand.length - zeroCount;
+      const redCount = p.hand.filter(c => isRedCard(c)).length;
+      const isCaller = (p.id === stopCallerId);
+
+      const isPerfectThree = (tempScore === 3 && zeroCount === 0);
+      const isSpecialThree = (tempScore === 3 && !isPerfectThree);
+
+      return {
+        player: p,
+        tempScore,
+        divCount: p.divCount,
+        totalCards: p.hand.length,
+        zeroCount,
+        nonZeroCount,
+        redCount,
+        isCaller,
+        isPerfectThree,
+        isSpecialThree,
+        rank: 0,
+        rankBonus: 0,
+        matchScore: 0
+      };
+    });
+
+    results.sort((a, b) => {
+      if (a.isPerfectThree !== b.isPerfectThree) return a.isPerfectThree ? -1 : 1;
+      if (a.isPerfectThree && b.isPerfectThree) return 0;
+
+      if (a.isSpecialThree !== b.isSpecialThree) return a.isSpecialThree ? -1 : 1;
+      if (a.isSpecialThree && b.isSpecialThree) {
+        if (a.zeroCount !== b.zeroCount) return a.zeroCount - b.zeroCount;
+        if (a.nonZeroCount !== b.nonZeroCount) return a.nonZeroCount - b.nonZeroCount;
+        if (a.redCount !== b.redCount) return b.redCount - a.redCount;
+        if (a.isCaller !== b.isCaller) return a.isCaller ? -1 : 1;
+        return Math.random() - 0.5;
+      }
+
+      if (a.tempScore !== b.tempScore) return a.tempScore - b.tempScore;
+      if (a.totalCards !== b.totalCards) return a.totalCards - b.totalCards;
+      if (a.redCount !== b.redCount) return b.redCount - a.redCount;
+      if (a.isCaller !== b.isCaller) return a.isCaller ? -1 : 1;
+      return Math.random() - 0.5;
+    });
+
+    results.forEach((r, idx) => {
+      if (idx === 0 || (r.isPerfectThree && results[0].isPerfectThree)) {
+        r.rank = 1;
+        r.rankBonus = 2;
+      } else {
+        r.rank = idx + 1;
+        r.rankBonus = 0;
+      }
+
+      if (r.isPerfectThree) {
+        r.matchScore = 8 + r.rankBonus;
+      } else if (r.isSpecialThree) {
+        r.matchScore = 5 + r.rankBonus;
+      } else {
+        const invTemp = r.tempScore > 0 ? (1 / r.tempScore) : 1;
+        const invDiv = r.divCount > 0 ? (1 / r.divCount) : 0;
+        r.matchScore = Number(((invTemp + invDiv) * 10 + r.rankBonus).toFixed(2));
+      }
+
+      r.player.totalScore = Number((r.player.totalScore + r.matchScore).toFixed(2));
+    });
+
+    const tbody = document.getElementById('result-tbody');
+    tbody.innerHTML = '';
+    for (const r of results) {
+      const roleTag = r.isPerfectThree ? '【パーフェクトスリー】' : (r.isSpecialThree ? '【スペシャルスリー】' : '');
+      const handStr = r.player.hand.map(c => `${c.suit === 'JR' || c.suit === 'JB' ? 'JK' : c.suit + getCardLabel(c.value)}`).join(' ');
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${r.rank}位</td>
+        <td><strong>${r.player.name}</strong> ${roleTag}</td>
+        <td class="hand-mini">${handStr}</td>
+        <td>${r.tempScore}点</td>
+        <td>${r.divCount}回</td>
+        <td>+${r.rankBonus}点</td>
+        <td><strong>+${r.matchScore}点</strong></td>
+        <td><strong style="color:#f1c40f;">${r.player.totalScore}点</strong></td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    const qualified = results.filter(r => r.player.totalScore >= 20);
+    const winnerEl = document.getElementById('winner-announcement');
+    const nextBtn = document.getElementById('next-game-btn');
+
+    if (qualified.length > 0) {
+      qualified.sort((a, b) => b.player.totalScore - a.player.totalScore);
+      const topScore = qualified[0].player.totalScore;
+      const winners = qualified.filter(r => r.player.totalScore === topScore).map(r => r.player.name);
+      winnerEl.textContent = `${winners.join(' & ')} の勝利！`;
+      winnerEl.style.display = 'block';
+      nextBtn.style.display = 'none';
+    } else {
+      winnerEl.style.display = 'none';
+      nextBtn.style.display = 'inline-block';
+    }
+
+    document.getElementById('result-modal').style.display = 'flex';
+  }
+
+  // AI思考エンジン
+  function scheduleAllAIs() {
+    for (let i = 1; i <= 3; i++) {
+      runAILoop(i);
+    }
+  }
+
+  async function runAILoop(aiId) {
+    const ai = players[aiId];
+    const currentMatchGeneration = matchGeneration;
+
+    await sleep(1400 + Math.random() * 1400);
+
+    if (currentMatchGeneration !== matchGeneration) return;
+
+    while (
+        !isMatchOver &&
+        currentMatchGeneration === matchGeneration
+    ) {
+      if (ai.isQueuedOrActing) {
+        await sleep(400);
+        continue;
+      }
+      if (stopCallerId !== null && (!stopRemainingActors.has(aiId) || ai.hasActedAfterStop)) {
+        await sleep(400);
+        continue;
+      }
+
+      const currentSum = ai.hand.reduce((s, c) => s + c.value, 0);
+      if (stopCallerId === null && currentSum <= 10) {
+        if (currentSum === 3 || currentSum <= 6 || (currentSum <= 10 && Math.random() < 0.65)) {
+          declareStop(aiId);
+          break;
+        }
+      }
+
+      const bestMove = findBestDivisionForAI(ai);
+      if (bestMove) {
+        if (ai.isQueuedOrActing) {
+          await sleep(300);
+          continue;
+        }
+        ai.isQueuedOrActing = true;
+
+        for (const c of bestMove.dividendCards) {
+          const idx = ai.hand.findIndex(h => h.id === c.id);
+          if (idx !== -1) ai.hand.splice(idx, 1);
+        }
+        for (const c of bestMove.divisorCards) {
+          const idx = ai.hand.findIndex(h => h.id === c.id);
+          if (idx !== -1) ai.hand.splice(idx, 1);
+        }
+        ai.dividend = bestMove.dividendCards;
+        ai.divisor = bestMove.divisorCards;
+        
+        actionQueue.push(aiId);
+        renderAll();
+        processQueue();
+      } else {
+        if (stopCallerId === null && currentSum <= 10) {
+          declareStop(aiId);
+          break;
+        }
+        if (
+  stopCallerId !== null &&
+  stopRemainingActors.has(aiId) &&
+  !ai.hasActedAfterStop
+) {
+  // 有効な割り算ができない場合は行動終了とする
+  ai.hasActedAfterStop = true;
+
+  renderAll();
+  checkStopCompletion();
+}
+      }
+
+      await sleep(1800 + Math.random() * 1600);
+    }
+  }
+
+  function findBestDivisionForAI(ai) {
+    const hand = ai.hand;
+    if (hand.length < 2) return null;
+
+    const candidates = [];
+
+    for (let i = 0; i < hand.length; i++) {
+      if (hand[i].value === 0) continue;
+      for (let j = 0; j < hand.length; j++) {
+        if (i === j || hand[j].value <= 1) continue;
+        candidates.push({ dividendCards: [hand[i]], divisorCards: [hand[j]] });
+      }
+    }
+
+    const maxSample = Math.min(hand.length, 9);
+    for (let i = 0; i < maxSample; i++) {
+      if (hand[i].value === 0) continue;
+      for (let j = 0; j < maxSample; j++) {
+        if (i === j) continue;
+        for (let k = 0; k < hand.length; k++) {
+          if (k === i || k === j || hand[k].value <= 1) continue;
+          candidates.push({ dividendCards: [hand[i], hand[j]], divisorCards: [hand[k]] });
+        }
+      }
+    }
+
+    if (hand.length >= 4) {
+      for (let t = 0; t < 35; t++) {
+        const shuffled = shuffle([...hand]);
+        if (shuffled[0].value !== 0 && shuffled[3].value > 1) {
+          candidates.push({ dividendCards: [shuffled[0], shuffled[1], shuffled[2]], divisorCards: [shuffled[3]] });
+        }
+        if (shuffled[0].value !== 0 && shuffled[2].value !== 0) {
+          candidates.push({ dividendCards: [shuffled[0], shuffled[1]], divisorCards: [shuffled[2], shuffled[3]] });
+        }
+      }
+    }
+
+    let bestMove = null;
+    let bestScore = -99999;
+
+    for (const move of candidates) {
+      const dummy = {
+        hand: hand.filter(c => !move.dividendCards.includes(c) && !move.divisorCards.includes(c)),
+        dividend: move.dividendCards,
+        divisor: move.divisorCards,
+        maxAllowedPerNum: { ...ai.maxAllowedPerNum }
+      };
+
+      const res = validateDivision(dummy);
+      if (!res.valid) continue;
+
+      const beforeSum = hand.reduce((s, c) => s + c.value, 0);
+      const removedSum = move.dividendCards.reduce((s, c) => s + c.value, 0);
+      const addedSum = res.quotientDigits.reduce((s, d) => s + d, 0);
+      const afterSum = beforeSum - removedSum + addedSum;
+      const sumReduction = beforeSum - afterSum;
+      const cardCountDiff = move.dividendCards.length - res.quotientDigits.length;
+
+      let evalScore = sumReduction * 3.5 + cardCountDiff * 6;
+
+      for (const c of move.dividendCards) {
+        if (c.value >= 5) evalScore += c.value * 1.2;
+      }
+
+      for (const d of res.quotientDigits) {
+        if (d === 1) evalScore += 7;
+        else if (d === 2 || d === 3) evalScore += 4;
+        else if (d === 4) evalScore += 2;
+      }
+
+      if (isPowerOfTwo(res.dividendNum)) {
+        evalScore += 10;
+      }
+
+      if (afterSum === 3) {
+        evalScore += 100;
+      }
+
+      if (evalScore > bestScore) {
+        bestScore = evalScore;
+        bestMove = move;
+      }
+    }
+
+    return bestMove;
+  }
+
+  // ボタンイベント紐付け
+  document.getElementById('start-game-btn').addEventListener('click', () => {
+    titleScreen.style.display = 'none';
+    gameScreen.style.display = 'block';
+    initFullGame();
+  });
+
+  document.getElementById('open-rules-btn').addEventListener('click', () => {
+    rulesModal.style.display = 'flex';
+  });
+
+  document.getElementById('rules-close-btn').addEventListener('click', () => {
+    rulesModal.style.display = 'none';
+  });
+
+  document.getElementById('next-game-btn').addEventListener('click', () => {
+    startMatch();
+  });
+
+document.getElementById('to-title-btn').addEventListener('click', () => {
+
+  // 非同期処理を無効化
+  matchGeneration++;
+  actionGeneration++;
+
+  // タイマー停止
+  clearInterval(stopTimerInterval);
+  stopTimerInterval = null;
+
+  // アクション状態をリセット
+  actionQueue = [];
+  isProcessingAction = false;
+  isMatchOver = true;
+
+  // ドラッグ状態を解除
+  dragState = null;
+  dragGhost.style.display = 'none';
+
+  // 表示切り替え
+  gameScreen.style.display = 'none';
+  titleScreen.style.display = 'flex';
+
+});
+
+})();
+</script>
+</body>
+</html>
